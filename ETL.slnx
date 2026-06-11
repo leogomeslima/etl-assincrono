@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ETL.Api/ETL.Api.csproj" />
+    <Project Path="src/ETL.Contracts/ETL.Contracts.csproj" />
+    <Project Path="src/ETL.Notifications/ETL.Notifications.csproj" />
+    <Project Path="src/ETL.Worker/ETL.Worker.csproj" />
+  </Folder>
+</Solution>

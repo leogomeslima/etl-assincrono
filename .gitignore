@@ -1,0 +1,61 @@
+# ==============================================================================
+# .NET / C#
+# ==============================================================================
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Visual Studio files
+.vs/
+*.vssscc
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*.*~
+project.lock.json
+.DS_Store
+*.pyc
+
+# Logs
+logs/
+*.log
+
+# ==============================================================================
+# Node.js / etl-dashboard
+# ==============================================================================
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# npm/yarn/pnpm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==============================================================================
+# Environment / Secrets
+# ==============================================================================
+.env
+!.env.example
+.env.*
+!.env.development
+
+# ==============================================================================
+# OS
+# ==============================================================================
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
