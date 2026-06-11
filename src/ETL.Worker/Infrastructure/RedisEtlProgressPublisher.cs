@@ -36,7 +36,7 @@ public class RedisEtlProgressPublisher : IEtlProgressPublisher, IAsyncDisposable
         // Publish to Pub/Sub
         await pubSub.PublishAsync(RedisChannel.Literal($"etl:progress:{progressEvent.JobId}"), json);
 
-        // Update Hash state (TTL 24h)
+        // Atualiza o estado no Hash (TTL 24h)
         var hashKey = $"etl:job:{progressEvent.JobId}";
         await db.HashSetAsync(hashKey, new[]
         {

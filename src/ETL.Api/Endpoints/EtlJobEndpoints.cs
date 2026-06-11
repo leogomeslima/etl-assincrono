@@ -3,6 +3,9 @@ using ETL.Api.Infrastructure.Persistence;
 using ETL.Api.Models;
 using ETL.Contracts.Events;
 using Microsoft.AspNetCore.Mvc;
+using Bogus;
+using System.IO;
+using System.Text;
 
 namespace ETL.Api.Endpoints;
 
@@ -23,8 +26,32 @@ public static class EtlJobEndpoints
             var jobId = CreateGuidV7();
             var correlationId = context.Items["CorrelationId"]?.ToString() ?? Guid.NewGuid().ToString("N");
 
-            // Persist job with Queued status
+            // Persiste o job com status Queued (Na Fila)
             await repository.CreateJobAsync(jobId, correlationId, request, cancellationToken);
+
+            // Gera o CSV fisico usando Bogus
+            var dataDir = Path.Combine(Directory.GetParent(Directory.GetCurrentDirectory())!.Parent!.FullName, "data");
+            Directory.CreateDirectory(dataDir);
+            var sourceFilePath = Path.Combine(dataDir, $"source_{jobId}.csv");
+
+            // Gerador falso de pessoas
+            var faker = new Faker<PersonData>()
+                .RuleFor(p => p.Id, f => f.IndexFaker + 1)
+                .RuleFor(p => p.Name, f => f.Person.FullName)
+                .RuleFor(p => p.Email, f => f.Person.Email)
+                .RuleFor(p => p.Age, f => f.Random.Int(18, 80))
+                .RuleFor(p => p.Status, f => f.PickRandom("Active", "Inactive", "Pending"));
+
+            await using (var writer = new StreamWriter(sourceFilePath, false, Encoding.UTF8))
+            {
+                await writer.WriteLineAsync("Id,Name,Email,Age,Status");
+                // Usamos loop para nao prender memoria gerando tudo de uma vez
+                for(int i = 0; i < request.RecordCount; i++)
+                {
+                    var p = faker.Generate();
+                    await writer.WriteLineAsync($"{p.Id},{p.Name},{p.Email},{p.Age},{p.Status}");
+                }
+            }
 
             var jobEvent = new EtlJobRequestedEvent(
                 jobId,
@@ -32,7 +59,8 @@ public static class EtlJobEndpoints
                 request.TargetDatabase,
                 request.RecordCount,
                 request.BatchSize,
-                correlationId
+                correlationId,
+                sourceFilePath
             );
 
             // Publish to RabbitMQ
@@ -56,6 +84,15 @@ public static class EtlJobEndpoints
 
     // UUIDv7 is natively supported in .NET 9 via Guid.CreateVersion7()
     private static Guid CreateGuidV7() => Guid.CreateVersion7();
+}
+
+public class PersonData
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public int Age { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 
 public class ValidationFilter<T> : IEndpointFilter where T : class

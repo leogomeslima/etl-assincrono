@@ -7,9 +7,9 @@ Um sistema corporativo distribuído projetado para processamento de rotinas pesa
 A arquitetura foi projetada para nível sênior/staff, eliminando gargalos através de um modelo estritamente orientado a eventos.
 
 ### Backend (.NET 9)
-* **ETL.Api**: API REST que recebe as intenções de job, grava o estado inicial (Queued) no Postgres e pública os comandos no RabbitMQ. Retorna o padrão `HTTP 202 Accepted`.
-* **ETL.Worker**: Serviço de processamento em segundo plano. Consome as mensagens do RabbitMQ de forma escalável, processa o fluxo de dados em lotes (batches), grava eventos de progresso de forma transacional e emite as atualizações para o Redis via Pub/Sub. Implementa resiliência e Dead Letter Queues.
-* **ETL.Notifications**: Hub SignalR leve que escuta os eventos Pub/Sub do Redis e propaga em tempo real para o frontend via WebSocket, sem onerar o banco principal.
+* **ETL.Api**: API REST que recebe as intenções de job. Ela **gera automaticamente um arquivo CSV com dados reais** utilizando a biblioteca `Bogus` na pasta `data/`, grava o estado inicial (Queued) no Postgres e publica o comando no RabbitMQ contendo o caminho do arquivo gerado.
+* **ETL.Worker**: Serviço de processamento em segundo plano. Consome as mensagens do RabbitMQ, **lê o CSV real linha a linha usando `CsvHelper`**, realiza extração de registros, converte nomes para MAIÚSCULO e anonimiza e-mails na fase de Transformação, gerando CSVs temporários a cada etapa. Na fase final de Carga, ele **cria a tabela `etl_users` e realiza inserções físicas no PostgreSQL**. Atualiza o Redis em tempo real via Pub/Sub.
+* **ETL.Notifications**: Hub SignalR leve que escuta os eventos Pub/Sub do Redis e propaga em tempo real para o frontend via WebSocket.
 
 ### Frontend (React 19)
 * **ETL Dashboard**: SPA moderna construída com Vite, Tailwind CSS, Lucide React e Framer Motion. Consome o Hub SignalR para desenhar os gráficos de progresso em tempo real e de forma extremamente suave.
@@ -100,16 +100,19 @@ Abra o seu navegador em `http://localhost:5173`.
 }
 ```
 
-3. Você receberá um código HTTP `202 Accepted`. Imediatamente a interface web reagirá ao disparo do evento (Queued -> In Progress), com a barra de progresso enchendo a cada batch processado pelo `Worker` no backend.
+3. Você receberá um código HTTP `202 Accepted`. Imediatamente a interface web reagirá ao disparo do evento, avançando pelas fases (Extraindo -> Transformando -> Carregando).
+4. Verifique a pasta `data/` na raiz do projeto: Você verá o arquivo original gerado e os arquivos temporários criados em cada fase (`source_`, `extracted_` e `transformed_`).
+5. Acesse seu banco PostgreSQL local e faça uma query na nova tabela física gerada (`SELECT * FROM etl_users;`) para confirmar os dados!
 
 ## Estrutura de Diretórios
 ```text
 .
 ├── docker-compose.yml          # Definição de infraestrutura
+├── data/                       # Pasta gerada dinamicamente contendo os CSVs reais
 ├── sql/                        # Scripts de migração/init do banco
 ├── src/
-│   ├── ETL.Api/                # Ponto de entrada REST
-│   ├── ETL.Worker/             # Motor de processamento (BackgroundService)
+│   ├── ETL.Api/                # Ponto de entrada REST (Gera os dados com Bogus)
+│   ├── ETL.Worker/             # Motor de processamento (Lê/Escreve CSVs e Banco)
 │   ├── ETL.Notifications/      # Hub SignalR (WebSockets)
 │   └── ETL.Contracts/          # Biblioteca compartilhada de Eventos e Interfaces
 └── etl-dashboard/              # Frontend React (Vite)

@@ -19,9 +19,9 @@ public class EtlPipelineOrchestrator(
         
         try
         {
-            await extractor.ExtractAsync(request.JobId, request.RecordCount, cancellationToken);
-            await transformer.TransformAsync(request.JobId, request.RecordCount, request.BatchSize, cancellationToken);
-            await loader.LoadAsync(request.JobId, request.RecordCount, request.TargetDatabase, cancellationToken);
+            var extractedPath = await extractor.ExtractAsync(request.JobId, request.SourceFilePath, request.RecordCount, cancellationToken);
+            var transformedPath = await transformer.TransformAsync(request.JobId, extractedPath, request.RecordCount, request.BatchSize, cancellationToken);
+            await loader.LoadAsync(request.JobId, transformedPath, request.RecordCount, request.TargetDatabase, cancellationToken);
 
             var elapsed = timeProvider.GetElapsedTime(start).TotalMilliseconds;
             
@@ -45,7 +45,7 @@ public class EtlPipelineOrchestrator(
                 0, 0, (long)elapsed, null, ex.Message
             ), cancellationToken);
 
-            throw; // Re-throw to allow RabbitMQ retry / DLQ logic
+            throw; // Lança novamente para permitir a lógica de repetição / DLQ do RabbitMQ
         }
     }
 }

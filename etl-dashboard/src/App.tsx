@@ -9,7 +9,7 @@ import { Database } from 'lucide-react';
 function App() {
   const { startJob, isLoading, error, jobId, connectionState, progress, jobDetails } = useEtlJob();
 
-  // Calculate current display status based on progress events or fallback to initial state
+  // Calcula o status de exibição atual com base nos eventos de progresso ou no estado inicial
   const currentStatus = progress?.status || jobDetails?.status || 'Queued';
   const currentProgressPercent = progress?.progressPercent || 0;
 

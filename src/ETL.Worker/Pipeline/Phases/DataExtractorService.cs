@@ -3,8 +3,20 @@ using ETL.Contracts.Events;
 using ETL.Worker.Infrastructure;
 using ETL.Worker.Options;
 using Microsoft.Extensions.Options;
+using CsvHelper;
+using CsvHelper.Configuration;
+using System.Globalization;
 
 namespace ETL.Worker.Pipeline.Phases;
+
+public class PersonRecord
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public int Age { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
 
 public class DataExtractorService(
     IEtlProgressPublisher publisher, 
@@ -12,18 +24,41 @@ public class DataExtractorService(
     IOptions<WorkerOptions> options,
     ILogger<DataExtractorService> logger) : IDataExtractor
 {
-    public async Task ExtractAsync(Guid jobId, int recordCount, CancellationToken cancellationToken)
+    public async Task<string> ExtractAsync(Guid jobId, string sourceFilePath, int recordCount, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Starting extraction for JobId {JobId}, total {Records}", jobId, recordCount);
+        logger.LogInformation("Starting extraction for JobId {JobId}, total {Records} from {File}", jobId, recordCount, sourceFilePath);
         var start = timeProvider.GetTimestamp();
 
+        var extractedFilePath = Path.Combine(Path.GetDirectoryName(sourceFilePath)!, $"extracted_{jobId}.csv");
+        
         int delay = options.Value.DelayPerRecordMs;
-        int milestone = Math.Max(1, recordCount / 10); // 10%
+        int milestone = Math.Max(1, recordCount / 10); // Atualiza a cada 10%
 
-        for (int i = 1; i <= recordCount; i++)
+        using var reader = new StreamReader(sourceFilePath);
+        using var csvReader = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture) { HasHeaderRecord = true });
+        
+        using var writer = new StreamWriter(extractedFilePath);
+        using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
+        
+        csvWriter.WriteHeader<PersonRecord>();
+        await csvWriter.NextRecordAsync();
+
+        int i = 0;
+        await foreach (var record in csvReader.GetRecordsAsync<PersonRecord>(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await Task.Delay(delay, cancellationToken); // Simulando I/O
+            
+            // Simula I/O ou tempo de rede para nao acabar em 1 ms
+            if (delay > 0) await Task.Delay(delay, cancellationToken);
+            
+            // "Extrai" (Apenas copiando por enquanto, poderia filtrar)
+            if (record.Age >= 18) // Exemplo: Extrair apenas maiores de idade
+            {
+                csvWriter.WriteRecord(record);
+                await csvWriter.NextRecordAsync();
+            }
+
+            i++;
 
             if (i % milestone == 0 || i == recordCount)
             {
@@ -36,5 +71,7 @@ public class DataExtractorService(
                 ), cancellationToken);
             }
         }
+
+        return extractedFilePath;
     }
 }
